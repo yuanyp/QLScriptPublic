@@ -197,29 +197,43 @@ class Huazhu {
       return before;
     }
 
-    const date = Math.floor(Date.now() / 1000);
-    const { status, data } = await request({
-      method: "GET",
-      url: `${SIGN_BASE}/game/sign_in`,
-      params: { date },
-      headers: signHeaders(this.sId),
-    });
+    // 华住签到接口偶发 HTTP 429 限流（businessCode 99999 "try again later"），
+    // 登录与查询均正常、同日稍后可恢复，属间歇性限流而非封禁 → 退避重试
+    const backoffs = [30, 60, 120]; // 重试前等待秒数
+    let lastErr = "";
+    for (let attempt = 0; attempt <= backoffs.length; attempt++) {
+      if (attempt > 0) {
+        const s = backoffs[attempt - 1];
+        this.log(`签到被限流(HTTP 429)，等待 ${s} 秒后重试(第${attempt}/${backoffs.length}次)...`);
+        await $.wait(s * 1000, s * 1000 + 3000);
+      }
+      const { status, data } = await request({
+        method: "GET",
+        url: `${SIGN_BASE}/game/sign_in`,
+        params: { date: Math.floor(Date.now() / 1000) },
+        headers: signHeaders(this.sId),
+      });
 
-    if (ok(data)) {
-      const content = data?.content || {};
-      this.log(
-        `签到结果: 成功，获得 ${content.point ?? "-"} 积分，活跃值 ${content.activityPoints ?? "-"}，年签到 ${
-          content.yearSignInCount ?? "-"
-        }`
-      );
-      return this.querySignHeader();
-    }
+      if (ok(data)) {
+        const content = data?.content || {};
+        this.log(
+          `签到结果: 成功，获得 ${content.point ?? "-"} 积分，活跃值 ${content.activityPoints ?? "-"}，年签到 ${
+            content.yearSignInCount ?? "-"
+          }`
+        );
+        return this.querySignHeader();
+      }
 
-    if (String(data?.businessCode) === "5010") {
-      this.log("签到结果: 今日已签到");
-      return this.querySignHeader();
+      if (String(data?.businessCode) === "5010") {
+        this.log("签到结果: 今日已签到");
+        return this.querySignHeader();
+      }
+
+      lastErr = `签到失败 HTTP ${status}: ${short(data)}`;
+      const rateLimited = status === 429 || Number(data?.code) === 429;
+      if (!rateLimited) throw new Error(lastErr);
     }
-    throw new Error(`签到失败 HTTP ${status}: ${short(data)}`);
+    throw new Error(`${lastErr}（已重试${backoffs.length}次仍被限流）`);
   }
 
   async run() {
