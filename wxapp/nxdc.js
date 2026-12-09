@@ -71,7 +71,10 @@ function hmacSha1Base64(secret, message) {
     return crypto.createHmac("sha1", secret).update(message, "utf8").digest("base64");
 }
 function buildRequestData(extra) {
-    const nonce = randomIntString(6);
+    // nonce 必须 6 位且首位非 0：请求体里 nonce 是 Number 类型，若带前导零
+    // Number() 会丢前导零（"012345"->12345），服务端按数字重算签名与字符串签名不一致，
+    // 偶发 "request sign ... is not valid"（概率约 1/10）
+    const nonce = String(Math.floor(Math.random() * 900000) + 100000);
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = hmacSha1Base64(SIGN_SECRET, `nonce=${nonce}&openId=${OPEN_ID}&timestamp=${timestamp}`);
     const common = {
