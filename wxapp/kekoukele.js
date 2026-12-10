@@ -51,8 +51,10 @@ class Task {
             //随机延迟5-30s 模拟人工操作
        await $.wait(Math.floor(Math.random() * 20 + 5) * 1000);
         let { data: codeRes } = await wechat.getCode(this.wcsid)
-        if (codeRes.status) {
-            await this.getUserToken(codeRes.data.code)
+        // 兼容两种取码服务响应：smallcat 带 status 字段；yyb-go 无 status、code 在 data.code/顶层 code
+        const wxCode = codeRes && codeRes.status === false ? null : (codeRes?.data?.code || codeRes?.code);
+        if (wxCode) {
+            await this.getUserToken(wxCode)
         }
         if (!this.token) {
             $.log(`账号[${this.index}] 获取用户Token失败❌`)
@@ -84,7 +86,8 @@ class Task {
 
         if (result?.jwtString) {
             this.token = result?.jwtString
-            $.log(`🌸账号[${this.index}] 获取用户Token成功:${this.token}`)
+            // 安全：不打印明文 token，只显长度
+            $.log(`🌸账号[${this.index}] 获取用户Token成功(长度${String(this.token).length})`)
         } else {
             $.log(`🌸账号[${this.index}] 获取用户Token-失败:${result.message}❌`)
         }
@@ -112,12 +115,10 @@ class Task {
             if (res.success == true) {
                 $.log(`签到成功 获得【${res.point}】快乐瓶`)
             } else {
-                $.log(`签到失败`)
-                console.log(res);
+                $.log(`签到失败: ${res.message || res.msg || JSON.stringify(res).slice(0, 150)}`)
             }
         } catch (e) {
-            console.log(e);
-
+            $.log(`签到请求异常: ${e.message || e}`);
         }
     }
     async userInfo() {
@@ -143,8 +144,7 @@ class Task {
             $.log(`目前还剩【${res.point}】瓶 `)
 
         } catch (e) {
-            console.log(e);
-
+            $.log(`查询请求异常: ${e.message || e}`);
         }
     }
 
