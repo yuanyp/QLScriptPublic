@@ -204,9 +204,21 @@ class Task {
         this.unregistered = true;
         return false;
     }
-    async signin() {
+    async signin(retry = true) {
         const list = await this.request("GET", EP_SIGNIN_LIST, { params: { status: 30, pageNum: 1, pageSize: 1 } });
-        if (!list?.success) { this.log(`❌ 获取签到活动失败: ${list?.msg || short(list)}`); return; }
+        if (!list?.success) {
+            // 缓存 token 过期时接口回"请登录"等文案 → 清缓存重登后重试一次
+            const listMsg = String(list?.msg || "");
+            if (retry && /请登录|登录|token|鉴权|失效|过期|未授权/i.test(listMsg)) {
+                this.log("会话失效，重新登录后重试");
+                this.token = "";
+                this.apitoken = "";
+                await this.login();
+                return this.signin(false);
+            }
+            this.log(`❌ 获取签到活动失败: ${listMsg || short(list)}`);
+            return;
+        }
         const arr = list.data || [];
         if (!arr.length) { this.log("暂无进行中的签到活动"); return; }
         const activityId = arr[0]?.activitydto?.id;

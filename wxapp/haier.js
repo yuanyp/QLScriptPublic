@@ -131,7 +131,7 @@ class Task {
         }
         const msg = res?.retInfo || res?.message || res?.msg || short(res);
         if (/已签|签到过|重复|已完成/.test(String(msg))) return this.log(`✅ 今日已签到（${msg}）`);
-        if (retry && /token|登录|未授权|失效|过期|未登录|鉴权/i.test(String(msg))) {
+        if (retry && /token|登录|未授权|失效|过期|未登录|鉴权|用户信息获取失败/i.test(String(msg))) {
             this.log("会话失效，重新登录后重试");
             this.token = "";
             await this.login();
