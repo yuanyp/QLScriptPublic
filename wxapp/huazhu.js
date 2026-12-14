@@ -107,12 +107,22 @@ function wxHeaders(sId = "") {
 }
 
 function signHeaders(sId = "") {
-  return {
+  // 对照真实客户端抓包(2026-12-14 PC微信)还原: 完整XWEB UA、Cookie userToken鉴权、Sec-Fetch族
+  const h = {
     "Content-Type": "application/json;charset=UTF-8",
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 MicroMessenger/7.0.20.1781(0x6700143B) NetType/WIFI MiniProgramEnv/Windows WindowsWechat/WMPF WindowsWechat(0x63090a13) UnifiedPCWindowsWechat(0xf2542035) XWEB/26514 miniProgram/wx286efc12868f2559",
+    Accept: "application/json, text/plain, */*",
+    "Client-Platform": "WX-MP",
     Origin: "https://cdn.huazhu.com",
-    Referer: "https://cdn.huazhu.com/hzapp-signinfe/",
-    sId,
+    "Sec-Fetch-Site": "same-site",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+    Referer: "https://cdn.huazhu.com/",
+    "Accept-Language": "zh-CN,zh;q=0.9",
   };
+  if (sId) h.Cookie = `userToken=${sId}`;
+  return h;
 }
 
 function ok(data) {
@@ -207,10 +217,13 @@ class Huazhu {
         this.log(`签到被限流(HTTP 429)，等待 ${s} 秒后重试(第${attempt}/${backoffs.length}次)...`);
         await $.wait(s * 1000, s * 1000 + 3000);
       }
+      const params = { date: Math.floor(Date.now() / 1000) };
+      const deviceToken = process.env.huazhu_dt || ""; // 设备令牌,来自环境变量,不硬编码进仓库
+      if (deviceToken) params.deviceToken = deviceToken;
       const { status, data } = await request({
         method: "GET",
         url: `${SIGN_BASE}/game/sign_in`,
-        params: { date: Math.floor(Date.now() / 1000) },
+        params,
         headers: signHeaders(this.sId),
       });
 
