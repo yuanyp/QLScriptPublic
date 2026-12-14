@@ -62,7 +62,7 @@ function Env(t, s) {
         _hasFailure() {
             const text = this.notifyStr.join('\n');
             // 命中任一失败标记即认为失败（多账号时只要有一个失败就发通知）
-            const failRe = /执行失败|获取code失败|获取 code 失败|登录失败|处理失败|签到失败|未配置|触发滑块验证码|需要重新扫码|re-scan required|account not found|account .*not found|status code 409|HTTP 409|EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT/;
+            const failRe = /执行失败|获取code失败|获取 code 失败|登录失败|处理失败|签到失败|未配置|触发滑块验证码|需要重新扫码|re-scan required|account not found|account .*not found|status code 409|HTTP 409|EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT|获取.{0,12}失败|查询.{0,12}失败|校验失败|验证请求失败|重新登录失败|仍失败|次失败|失败[:：]/;
             return failRe.test(text);
         }
         async sendMsg() {
