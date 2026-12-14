@@ -16,3 +16,10 @@ HANDOFF.md
 # Python 编译缓存
 __pycache__/
 *.pyc
+
+# 抓包/临时文件(含token,禁止提交)
+temp/
+华住会/
+*.saz
+*.chlsj
+*.har
