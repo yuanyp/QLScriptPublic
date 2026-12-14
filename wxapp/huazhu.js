@@ -239,9 +239,13 @@ class Huazhu {
   async run() {
     try {
       this.log("开始执行");
+      await $.wait(1000, 15000); // 模拟真人打开小程序的前摇
       await this.login();
+      await $.wait(3000, 12000); // 登录后浏览会员页的间隔
       await this.queryMember();
+      await $.wait(2000, 9000);
       await this.sign();
+      await $.wait(3000, 12000);
       await this.queryMember();
     } catch (e) {
       this.log(`执行失败: ${e.message || e}`);
