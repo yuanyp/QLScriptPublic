@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         京东京豆自动签到（顶栏签到胶囊版）
 // @namespace    yuanyp
-// @version      2.3.0
-// @description  在京东 PC 页面顶栏找到签到胶囊（jdmcc-signin_pill），自动点击完成京豆签到；弹窗读结果后自动关闭；守望模式定期自检；全程输出 [京豆签到] 前缀日志到控制台。纯 DOM 点击，不调私有接口、不读取/外发任何 cookie 与凭证。
+// @version      2.4.0
+// @description  在京东 PC 页面顶栏找到签到胶囊（jdmcc-signin_pill），自动点击完成京豆签到；弹窗读结果后自动关闭；签到完成后自动刷新页面（F5）刷新京豆余额显示；守望模式定期自检；全程输出 [京豆签到] 前缀日志到控制台。纯 DOM 点击，不调私有接口、不读取/外发任何 cookie 与凭证。
 // @author       yuanyp
 // @match        *://*.jd.com/*
 // @run-at       document-idle
@@ -104,6 +104,23 @@
             /已领取|已签到/.test(btn.textContent || '')));
     }
 
+    // ============ 签到后自动刷新页面（F5） ============
+    // sessionStorage 按天记账：同一天同一标签页只刷一次，
+    // 防止"未确认 → 刷新 → 再试 → 再刷新"的循环
+    function reloadOnce() {
+        try {
+            const key = 'jd_bean_sign_reloaded';
+            if ((sessionStorage.getItem(key) || '') === todayStr()) {
+                log('本页今天已刷新过一次，跳过重复刷新');
+                return;
+            }
+            sessionStorage.setItem(key, todayStr());
+            log('签到流程结束，3 秒后自动刷新页面（等效 F5）');
+            toast('签到完成，3 秒后自动刷新页面', 3000);
+            setTimeout(() => { try { location.reload(); } catch (e) {} }, 3000);
+        } catch (e) { log('自动刷新异常：', e); }
+    }
+
     // ============ 主流程 ============
     async function doSign(manual) {
         // 自动模式：两次点击至少间隔 MIN_RETRY_GAP_MS（守望模式防频繁）；手动不限制
@@ -157,6 +174,9 @@
         } else {
             log('未找到抽屉关闭按钮（' + DRAWER_CLOSE + '）');
         }
+
+        // ---- 签到流程结束，自动刷新页面（F5） ----
+        reloadOnce();
     }
 
     // ============ 自动触发 + 守望模式 ============
@@ -169,7 +189,7 @@
             log('自动签到开关是关的，不启动');
             return;
         }
-        log('脚本启动 v2.3.0，页面：' + location.href, '今日已签记录：' + (GM_getValue(K_DAY, '') || '（无）'));
+        log('脚本启动 v2.4.0，页面：' + location.href, '今日已签记录：' + (GM_getValue(K_DAY, '') || '（无）'));
 
         // 页面刚打开先试一次
         setTimeout(() => {
